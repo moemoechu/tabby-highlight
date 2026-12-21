@@ -423,6 +423,7 @@ export class HighlightService {
     // 将配置狠狠地注入到标签页喵，方便使用右键菜单切换喵~
     tab.highlightProfile = highlightProfile;
     tab.replaceProfile = replaceProfile;
+    tab.refreshHighlight?.();
   }
 
   injectHighlightToTab(tab: HighlightEngagedTab) {
@@ -457,10 +458,7 @@ export class HighlightService {
       }
     }
 
-    // 不存在的配置喵（通常没有这种情况喵，但万一捏？）
-    if (!highlightProfile && !replaceProfile) {
-      return;
-    }
+    // Disabling both profiles must also remove decorations from an idle terminal.
     this.injectProfilesToTab(tab, highlightProfile, replaceProfile);
   }
 

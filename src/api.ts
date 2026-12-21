@@ -68,6 +68,7 @@ export type HighlightPluginConfig = {
 };
 
 export type HighlightEngagedTab = BaseTerminalTabComponent<any> & {
+  refreshHighlight?: () => void;
   highlightProfile?: HighlightProfile;
   replaceProfile?: ReplaceProfile;
 };
