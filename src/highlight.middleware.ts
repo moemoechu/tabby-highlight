@@ -3,15 +3,16 @@ import Color from "color";
 import _ from "lodash";
 import { ToastrService } from "ngx-toastr";
 import { ConfigService, LogService, Logger, TranslateService } from "tabby-core";
-import { SessionMiddleware } from "tabby-terminal";
+import { SessionMiddleware, XTermFrontend } from "tabby-terminal";
+import { DisplayHighlight } from "./display-highlight";
 import { inspect } from "util";
 import { debounce } from "utils-decorators";
 import {
   HighlightEngagedTab,
-  HighlightJSFunctionResultType,
   HighlightPluginConfig,
   ReplaceJSFunctionResultType,
 } from "./api";
+import { createMatcher } from "./highlight-matcher";
 
 export default class HighlightMiddleware extends SessionMiddleware {
   tab: HighlightEngagedTab;
@@ -20,6 +21,16 @@ export default class HighlightMiddleware extends SessionMiddleware {
   translate: TranslateService;
   enterReplacer = "\r\n";
   config: ConfigService;
+  private display = new DisplayHighlight(message => this.logger.warn(message));
+  private refreshHighlight = () => {
+    this.display.dispose();
+    this.syncDisplay();
+  };
+
+  private syncDisplay() {
+    const frontend = this.tab.frontend as XTermFrontend | undefined;
+    return this.display.sync(frontend?.xterm, this.tab.highlightProfile, this.pluginConfig.highlightAlternateDisable);
+  }
   get pluginConfig() {
     return this.config.store.highlightPlugin as HighlightPluginConfig;
   }
@@ -31,6 +42,7 @@ export default class HighlightMiddleware extends SessionMiddleware {
     this.toastr = injector.get(ToastrService);
     this.translate = injector.get(TranslateService);
     this.config = injector.get(ConfigService);
+    tab.refreshHighlight = this.refreshHighlight;
 
     // this.logger.info("HighlightMiddleware ctor.");
 
@@ -47,6 +59,10 @@ export default class HighlightMiddleware extends SessionMiddleware {
   // PS：其实跑过cacafire，别问喵，问就是卡死了喵
   feedFromSession(data: Buffer): void {
     if (data.length === 0) {
+      return super.feedFromSession(data);
+    }
+    const displayHighlight = this.syncDisplay();
+    if (displayHighlight && !this.tab.replaceProfile && !this.pluginConfig.advanced.debug) {
       return super.feedFromSession(data);
     }
     const dataStringRaw = data.toString();
@@ -151,177 +167,9 @@ export default class HighlightMiddleware extends SessionMiddleware {
       // this.logger.debug("replaced terminal line:");
       // this.logger.debug(inspect(dataString));
       let dataStringHighlighted = dataStringReplaced;
-      if (highlightProfile && ((isAlternate && !highlightAlternateDisable) || !isAlternate)) {
-        const { keywords } = highlightProfile;
-        const occurrences: {
-          start: number;
-          end: number;
-          fg?: string;
-          bg?: string;
-          bold?: boolean;
-          italic?: boolean;
-          underline?: string;
-          dim?: boolean;
-          inverse?: boolean;
-          invisible?: boolean;
-        }[] = [];
-
-        for (const keyword of keywords) {
-          const {
-            text,
-            enabled,
-            isJS = false,
-            isRegExp = false,
-            isCaseSensitive = false,
-            foreground = false,
-            foregroundColor = "0",
-            background = false,
-            backgroundColor = "1",
-            bold = false,
-            italic = false,
-            underline = false,
-            underlineStyle = "1",
-            dim = false,
-            inverse = false,
-            invisible = false,
-            isMatchGroup = false,
-            matchGroup = "0",
-          } = keyword;
-
-          // 未启用的关键字直接跳过喵
-          if (!enabled) {
-            continue;
-          }
-
-          let realText = text;
-
-          let isJSReturnString = false;
-          let pattern: RegExp | undefined;
-          if (isJS) {
-            // 真的要实现可编程高亮喵？会不会出现什么巨大漏洞然后被超市喵？
-            // 要不要用eval喵？毕竟速度最快喵？
-            // const matcher = eval(text);
-            // console.log(text);
-            let highlightFunc: Function;
-            try {
-              highlightFunc = new Function("_", `${text}; return highlight;`)(_);
-            } catch (e) {
-              console.error(e);
-              this.toast(
-                "[Highlight] Something wrong when creating JS Function, please check highlight settings",
-              );
-              continue;
-            }
-            // const highlight = highlightFunc();
-            let results: HighlightJSFunctionResultType;
-            try {
-              results = highlightFunc(dataStringReplaced) ?? [];
-            } catch (e) {
-              console.error(e);
-              this.toast(
-                "[Highlight] Something wrong when execute JS Function, please check highlight settings",
-              );
-              continue;
-            }
-
-            if (typeof results === "string") {
-              isJSReturnString = true;
-              realText = results;
-            } else if (results instanceof RegExp) {
-              pattern = results;
-            } else if (Array.isArray(results) && results.length > 0) {
-              // const results: (number | [number, number])[] = [1, 3, 5, [6, 7]];
-              for (const result of results) {
-                let start = -1;
-                let end = -1;
-                if (typeof result === "number") {
-                  start = result;
-                  end = result;
-                } else {
-                  const [s, e] = result;
-                  start = s;
-                  end = e;
-                }
-                if (start >= 0 && end >= 0) {
-                  occurrences.push({
-                    start,
-                    end,
-                    fg: foreground ? foregroundColor : undefined,
-                    bg: background ? backgroundColor : undefined,
-                    bold,
-                    italic,
-                    underline: underline ? underlineStyle : undefined,
-                    dim,
-                    inverse,
-                    invisible,
-                  });
-                }
-              }
-            } else {
-              continue;
-            }
-          }
-
-          if (!isJS || isJSReturnString || pattern) {
-            if (!pattern) {
-              try {
-                const regexpFlag = isCaseSensitive ? "gd" : "gid";
-                // 不管是字符串还是正则，通通用正则来匹配，只不过对于字符串需要一丢丢特殊处理，不然会寄喵
-                pattern = isRegExp
-                  ? new RegExp(`${realText}`, regexpFlag)
-                  : new RegExp(realText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), regexpFlag);
-              } catch (e) {
-                // 象征性的捕获并忽略一下错误喵
-                this.toast(
-                  "[Highlight] Something wrong when creating RegExp, please check highlight settings",
-                );
-                this.logger.error((e as any).message);
-                return super.feedFromSession(data);
-              }
-            }
-
-            // this.logger.debug(`highlight match terminal line when match ${pattern}:`);
-            // this.logger.debug(inspect(dataString));
-            const matches = dataStringReplaced.matchAll(pattern);
-
-            for (const match of matches) {
-              const indices = (match as any).indices;
-              if (!indices) {
-                this.toast("[Highlight] indices not exist, please check highlight settings");
-                this.logger.error("[Highlight] indices not exist, please check highlight settings");
-                continue;
-              }
-              let indict: [number, number] = indices[0];
-
-              // 匹配组处理喵
-              if (isMatchGroup) {
-                const group = parseInt(matchGroup);
-                if (!isNaN(group)) {
-                  indict = indices[group];
-                } else {
-                  // 命名匹配组处理喵
-                  indict = indices.groups?.[matchGroup];
-                }
-              }
-
-              if (indict) {
-                const [start, end] = indict;
-                occurrences.push({
-                  start: start,
-                  end: end - 1,
-                  fg: foreground ? foregroundColor : undefined,
-                  bg: background ? backgroundColor : undefined,
-                  bold,
-                  italic,
-                  underline: underline ? underlineStyle : undefined,
-                  dim,
-                  inverse,
-                  invisible,
-                });
-              }
-            }
-          }
-        }
+      if (!displayHighlight && highlightProfile && (!isAlternate || !highlightAlternateDisable)) {
+        const match = createMatcher(highlightProfile, message => this.toast(message));
+        const occurrences = match(dataStringReplaced);
 
         // 如果没有匹配则直接返回，也许能提升一丢丢性能也不一定
         if (occurrences.length > 0) {
@@ -354,6 +202,7 @@ export default class HighlightMiddleware extends SessionMiddleware {
               }
             }
 
+            const charStart = i;
             char = subString[0];
             const charCode = char.charCodeAt(0);
             // 处理宽字符喵
@@ -364,10 +213,12 @@ export default class HighlightMiddleware extends SessionMiddleware {
             if (charCode <= 31 || charCode === 127) {
               // 不可见字符不处理喵
             } else {
-              for (const occurrence of occurrences) {
-                const { start, end, bg, fg, bold, italic, underline, dim, inverse, invisible } =
-                  occurrence;
-                if (i >= start && i <= end) {
+              for (const { start, end, keyword } of occurrences) {
+                if (i >= start && charStart < end) {
+                  const { bold, italic, dim, inverse, invisible } = keyword;
+                  const bg = keyword.background && (keyword.backgroundColor ?? "1");
+                  const fg = keyword.foreground && (keyword.foregroundColor ?? "0");
+                  const underline = keyword.underline && (keyword.underlineStyle ?? "1");
                   const beginSeq: string[] = [];
                   const endSeq: string[] = [];
 
@@ -427,7 +278,9 @@ export default class HighlightMiddleware extends SessionMiddleware {
                     beginSeq.push(`8`);
                     endSeq.push(`28`);
                   }
-                  char = `\x1b[${beginSeq.join(";")}m${char}\x1b[${endSeq.join(";")}m`;
+                  if (beginSeq.length) {
+                    char = `\x1b[${beginSeq.join(";")}m${char}\x1b[${endSeq.join(";")}m`;
+                  }
                   break;
                 }
               }
@@ -451,6 +304,10 @@ export default class HighlightMiddleware extends SessionMiddleware {
   }
 
   close(): void {
+    if (this.tab.refreshHighlight === this.refreshHighlight) {
+      delete this.tab.refreshHighlight;
+    }
+    this.display.dispose();
     super.close();
   }
 
