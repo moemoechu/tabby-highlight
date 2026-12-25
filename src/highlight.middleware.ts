@@ -12,6 +12,7 @@ import {
   HighlightPluginConfig,
   ReplaceJSFunctionResultType,
 } from "./api";
+import { SourceFormatting } from "./source-formatting";
 
 export default class HighlightMiddleware extends SessionMiddleware {
   tab: HighlightEngagedTab;
@@ -20,6 +21,7 @@ export default class HighlightMiddleware extends SessionMiddleware {
   translate: TranslateService;
   enterReplacer = "\r\n";
   config: ConfigService;
+  private readonly sourceFormatting = new SourceFormatting();
   get pluginConfig() {
     return this.config.store.highlightPlugin as HighlightPluginConfig;
   }
@@ -151,7 +153,12 @@ export default class HighlightMiddleware extends SessionMiddleware {
       // this.logger.debug("replaced terminal line:");
       // this.logger.debug(inspect(dataString));
       let dataStringHighlighted = dataStringReplaced;
-      if (highlightProfile && ((isAlternate && !highlightAlternateDisable) || !isAlternate)) {
+      const source = this.sourceFormatting.scan(dataStringReplaced);
+      if (
+        highlightProfile &&
+        source.text &&
+        ((isAlternate && !highlightAlternateDisable) || !isAlternate)
+      ) {
         const { keywords } = highlightProfile;
         const occurrences: {
           start: number;
@@ -282,7 +289,9 @@ export default class HighlightMiddleware extends SessionMiddleware {
 
             // this.logger.debug(`highlight match terminal line when match ${pattern}:`);
             // this.logger.debug(inspect(dataString));
-            const matches = dataStringReplaced.matchAll(pattern);
+            // Programmable matchers retain the raw input and indices supplied by the old API.
+            const matchInput = isJS ? dataStringReplaced : source.text;
+            const matches = matchInput.matchAll(pattern);
 
             for (const match of matches) {
               const indices = (match as any).indices;
@@ -304,11 +313,12 @@ export default class HighlightMiddleware extends SessionMiddleware {
                 }
               }
 
-              if (indict) {
+              if (indict && indict[0] < indict[1]) {
                 const [start, end] = indict;
+                const offsets = isJS ? undefined : source.offsets;
                 occurrences.push({
-                  start: start,
-                  end: end - 1,
+                  start: offsets?.[start] ?? start,
+                  end: offsets?.[end - 1] ?? end - 1,
                   fg: foreground ? foregroundColor : undefined,
                   bg: background ? backgroundColor : undefined,
                   bold,
@@ -331,43 +341,20 @@ export default class HighlightMiddleware extends SessionMiddleware {
           let char = "";
 
           for (let i = 0; i < dataStringReplaced.length; i++) {
-            // 改来改去越来越复杂喵，性能蹭蹭下降喵，建议去用隔壁ElecTerm，自带高亮喵~
-            const subString = dataStringReplaced.slice(i);
+            const position = i;
+            const charCode = dataStringReplaced.codePointAt(i)!;
+            char = String.fromCodePoint(charCode);
+            i += char.length - 1;
 
-            // 其实本来可以把所有的控制字符都strip掉喵，但谁让咱比较好心，还是挨个进行了处理喵
-            const csiSequenceMatch = subString.match(/\x1b\[[0-9;?]*[0-9a-zA-Z@]/);
-            if (csiSequenceMatch) {
-              if (csiSequenceMatch.index === 0) {
-                i += csiSequenceMatch[0].length - 1;
-                dataStringHighlighted += csiSequenceMatch[0];
-                continue;
-              }
-            }
-            const oscSequenceMatch = subString.match(
-              /\x1b\](?:[^\x07\x1b]*|\x1b(?:[^[\x07]|$))*[\x07\x1b]/,
-            );
-            if (oscSequenceMatch) {
-              if (oscSequenceMatch.index === 0) {
-                i += oscSequenceMatch[0].length - 1;
-                dataStringHighlighted += oscSequenceMatch[0];
-                continue;
-              }
-            }
-
-            char = subString[0];
-            const charCode = char.charCodeAt(0);
-            // 处理宽字符喵
-            if (charCode >= 0xd800 && charCode <= 0xdfff) {
-              char += subString[1];
-              i++;
-            }
-            if (charCode <= 31 || charCode === 127) {
-              // 不可见字符不处理喵
-            } else {
+            if (
+              !source.guarded?.[position] &&
+              charCode > 31 &&
+              !(charCode >= 127 && charCode <= 159)
+            ) {
               for (const occurrence of occurrences) {
                 const { start, end, bg, fg, bold, italic, underline, dim, inverse, invisible } =
                   occurrence;
-                if (i >= start && i <= end) {
+                if (position >= start && position <= end) {
                   const beginSeq: string[] = [];
                   const endSeq: string[] = [];
 
@@ -427,7 +414,9 @@ export default class HighlightMiddleware extends SessionMiddleware {
                     beginSeq.push(`8`);
                     endSeq.push(`28`);
                   }
-                  char = `\x1b[${beginSeq.join(";")}m${char}\x1b[${endSeq.join(";")}m`;
+                  if (beginSeq.length) {
+                    char = `\x1b[${beginSeq.join(";")}m${char}\x1b[${endSeq.join(";")}m`;
+                  }
                   break;
                 }
               }
