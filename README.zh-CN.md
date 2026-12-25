@@ -78,6 +78,8 @@
 
 参见 [演示](example_profiles/highlight_demo.json) 和 [测试用例](tests/highlight_test.json).
 
+[Linux 日志方案](example_profiles/highlight_linux.json) 可为日志级别、服务状态和网络地址添加前景色。在 **设置 → Highlight** 新建高亮方案，然后在该方案中选择 **导入** 并加载 JSON 文件。
+
 #### 替换
 
 参见 [磁小轨](example_profiles/replace_mesugaki.json) 和 [测试用例](tests/replace_test.log)

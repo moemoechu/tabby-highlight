@@ -157,6 +157,8 @@ The input string will be proceed from the top pattern to the end pattern.
 
 See [Demo](example_profiles/highlight_demo.json) and [Test case](tests/highlight_test.json).
 
+The [Linux Logs profile](example_profiles/highlight_linux.json) colors log levels, service states, and network addresses. To use it, create a new highlight profile under **Settings → Highlight** and select **Import** in that profile to load the JSON file.
+
 #### Replace
 
 See [mesugaki](example_profiles/replace_mesugaki.json) and [Test case](tests/replace_test.log)

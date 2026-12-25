@@ -1,0 +1,135 @@
+{
+  "name": "Linux Logs",
+  "keywords": [
+    {
+      "text": "\\$\\{[^}]+\\}|\\$\\w+",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#e4cc78",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "Shell variables"
+    },
+    {
+      "text": "(?<!\\w)(?:(?:no|0)[ \\t]+(?:errors?|fail(?:ed|ures?)?|warnings?|changes|updates))(?!\\w)",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#18ed93",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "Zero errors or warnings"
+    },
+    {
+      "text": "(?<!\\w)(?:no[ \\t]+(?:route[ \\t]+to[ \\t]+host|such[ \\t]+file[ \\t]+or[ \\t]+directory|carrier)|not[ \\t]+(?:found|running|active|connected|reachable|healthy)|permission[ \\t]+denied|connection[ \\t]+(?:refused|reset)|timed[ \\t]+out|out[ \\t]+of[ \\t]+memory|segmentation[ \\t]+fault|kernel[ \\t]+panic|i/o[ \\t]+error)(?!\\w)",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#ff6060",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "Failure messages"
+    },
+    {
+      "text": "(?<!\\w)(?:emerg(?:ency)?|alert|crit(?:ical)?|fatal|err(?:ors?)?|fail(?:ed|ing|ures?)?|panic|exceptions?|aborted|denied|refused|timeouts?|oom(?:[- ]kill(?:ed|er)?)?|segfault|crash(?:ed|loopbackoff)?|imagepullbackoff|errimagepull)(?:\\([+-]?\\d+\\))?(?!\\w)",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#ff6060",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "Error levels"
+    },
+    {
+      "text": "(?<!\\w)(?:no|false|down|link[ -]down|no-carrier|offline|unreachable|unhealthy|dead|stopped)(?!\\w)",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#ff6060",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "Unavailable services"
+    },
+    {
+      "text": "(?<!\\w)(?:warn(?:ings?)?|caution|degraded|deprecated|retry(?:ing)?|backoff)(?:\\([+-]?\\d+\\))?(?!\\w)",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#ffd34f",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "Warning levels"
+    },
+    {
+      "text": "(?<!\\w)(?:unknown|disconnected|pending|waiting|starting|activating|deactivating|initializing|restarting|not[ \\t]+ready|inactive|disabled|paused|maintenance|skipped|n/a)(?!\\w)",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#ffb86c",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "Transitional states"
+    },
+    {
+      "text": "(?<!\\w)(?:yes|true|up|link[ -]up|online|connected|established|active|running|ready|healthy|enabled|ok|success(?:ful|fully)?|pass(?:ed)?|done|complete(?:d)?|succeeded)(?!\\w)",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#18ed93",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "Successful states"
+    },
+    {
+      "text": "(?<!\\w)(?:info|notice)(?!\\w)",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#54ccef",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "Informational levels"
+    },
+    {
+      "text": "(?<!\\w)(?:debug|trace)(?!\\w)",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#a9a9b3",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "Diagnostic levels"
+    },
+    {
+      "text": "\\[\\d+\\]",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#8cb8f0",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "Bracketed numbers"
+    },
+    {
+      "text": "\\b[\\da-f]{2}(?:(?::[\\da-f]{2}){5}|(?:-[\\da-f]{2}){5})\\b",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#f5a0ff",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "MAC addresses"
+    },
+    {
+      "text": "(?<!\\w|\\d\\.)(?:(?:25[0-5]|2[0-4]\\d|1\\d{2}|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d{2}|[1-9]?\\d)(?!\\w|\\.\\d)",
+      "enabled": true,
+      "isRegExp": true,
+      "foreground": true,
+      "foregroundColor": "#b5abff",
+      "background": false,
+      "backgroundColor": "0",
+      "remark": "IPv4 addresses"
+    }
+  ]
+}
